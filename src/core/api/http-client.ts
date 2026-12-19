@@ -43,7 +43,9 @@ httpClient.interceptors.response.use(
     const rawMsg = error.response?.data?.message;
     const message = Array.isArray(rawMsg)
       ? rawMsg.join(', ')
-      : rawMsg || error.message || 'Unexpected error';
+      : typeof rawMsg === 'string'
+        ? rawMsg
+        : error.message || 'Unexpected error';
 
     return Promise.reject(new ApiClientError(message, status));
   },

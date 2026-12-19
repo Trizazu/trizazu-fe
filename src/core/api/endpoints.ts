@@ -23,5 +23,28 @@ export const API_ENDPOINTS = {
     byId: (id: string) => `/users/${id}`,
     permissions: (id: string) => `/users/${id}/permissions`,
   },
-  
+  packages: {
+    base: '/packages',
+    byId: (id: string) => `/packages/${id}`,
+    expenses: (id: string) => `/packages/${id}/expenses`,
+    expense: (packageId: string, expenseId: string) =>
+      `/packages/${packageId}/expenses/${expenseId}`,
+    expenseBill: (packageId: string, expenseId: string) =>
+      `/packages/${packageId}/expenses/${expenseId}/bill`,
+  },
+  bookings: {
+    overview: '/bookings/overview',
+    workspace: (packageId: string) => `/bookings/packages/${packageId}`,
+    create: (packageId: string) => `/bookings/packages/${packageId}`,
+    byId: (id: string) => `/bookings/${id}`,
+    payments: (id: string) => `/bookings/${id}/payments`,
+    cancel: (id: string) => `/bookings/${id}/cancel`,
+    markRefunded: (id: string) => `/bookings/${id}/mark-refunded`,
+  },
+  suppliers: {
+    base: '/suppliers',
+    byId: (id: string) => `/suppliers/${id}`,
+    bill: (supplierId: string, expenseId: string) =>
+      `/suppliers/${supplierId}/transactions/${expenseId}/bill`,
+  },
 } as const;

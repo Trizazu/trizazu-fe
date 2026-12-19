@@ -23,6 +23,7 @@ interface DataTableProps<T> {
   page?: number;
   totalPages?: number;
   onPageChange?: (page: number) => void;
+  onRowClick?: (row: T) => void;
 }
 
 export function DataTable<T>({
@@ -37,6 +38,7 @@ export function DataTable<T>({
   page = 1,
   totalPages = 1,
   onPageChange,
+  onRowClick,
 }: DataTableProps<T>) {
   return (
     <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-xs overflow-hidden">
@@ -89,7 +91,16 @@ export function DataTable<T>({
               data.map((row) => (
                 <tr
                   key={rowKey(row)}
-                  className="transition-colors hover:bg-[var(--bg-subtle)]/40"
+                  onClick={onRowClick ? () => onRowClick(row) : undefined}
+                  onKeyDown={
+                    onRowClick
+                      ? (event) => {
+                          if (event.key === 'Enter') onRowClick(row);
+                        }
+                      : undefined
+                  }
+                  tabIndex={onRowClick ? 0 : undefined}
+                  className={`transition-colors hover:bg-[var(--bg-subtle)]/40 ${onRowClick ? 'cursor-pointer focus:outline-none focus-visible:bg-[var(--bg-subtle)]' : ''}`}
                 >
                   {columns.map((col) => (
                     <td key={col.key} className={`px-4 py-3.5 ${col.className ?? ''}`}>

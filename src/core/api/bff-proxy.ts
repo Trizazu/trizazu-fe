@@ -77,7 +77,9 @@ async function nestFetch(
   path: string,
   init: {
     method: string;
-    body?: string;
+    body?: BodyInit;
+    contentType?: string;
+    accept?: string;
     accessToken?: string;
     refreshToken?: string;
     switchRefreshToken?: string;
@@ -85,9 +87,9 @@ async function nestFetch(
   },
 ) {
   const headers: Record<string, string> = {
-    Accept: 'application/json',
+    Accept: init.accept ?? 'application/json',
   };
-  if (init.body) headers['Content-Type'] = 'application/json';
+  if (init.body) headers['Content-Type'] = init.contentType ?? 'application/json';
   if (init.accessToken) headers.Authorization = `Bearer ${init.accessToken}`;
 
   const cookieParts: string[] = [];
@@ -142,7 +144,11 @@ export async function proxyToApi(req: NextRequest, pathParts: string[]) {
   const method = req.method.toUpperCase();
   const search = req.nextUrl.search;
   const hasBody = !['GET', 'HEAD'].includes(method);
-  const body = hasBody ? await req.text() : undefined;
+  const requestType = req.headers.get('content-type') ?? '';
+  const multipart = requestType.toLowerCase().includes('multipart/form-data');
+  const body = hasBody ? (multipart ? await req.arrayBuffer() : await req.text()) : undefined;
+  const contentType = hasBody ? (multipart ? requestType : 'application/json') : undefined;
+  const accept = req.headers.get('accept') ?? 'application/json';
 
   const refreshToken = req.cookies.get(REFRESH_COOKIE)?.value;
   const switchRefreshToken = req.cookies.get(SWITCH_COOKIE)?.value;
@@ -200,6 +206,8 @@ export async function proxyToApi(req: NextRequest, pathParts: string[]) {
   let nestRes = await nestFetch(path, {
     method,
     body,
+    contentType,
+    accept,
     search,
     accessToken: isLogin ? undefined : accessToken,
   });
@@ -222,12 +230,26 @@ export async function proxyToApi(req: NextRequest, pathParts: string[]) {
       nestRes = await nestFetch(path, {
         method,
         body,
+        contentType,
+        accept,
         search,
         accessToken,
       });
     } else {
       tokens.clearAll = true;
     }
+  }
+
+  const responseType = nestRes.headers.get('content-type') ?? '';
+  if (!responseType.includes('application/json')) {
+    const file = await nestRes.arrayBuffer();
+    const headers = new Headers();
+    headers.set('Content-Type', responseType || 'application/octet-stream');
+    const disposition = nestRes.headers.get('content-disposition');
+    if (disposition) headers.set('Content-Disposition', disposition);
+    const response = new NextResponse(file, { status: nestRes.status, headers });
+    applyCookies(response, tokens);
+    return response;
   }
 
   const payload = await parseJson(nestRes);

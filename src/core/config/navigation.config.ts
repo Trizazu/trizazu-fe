@@ -1,7 +1,10 @@
 import {
   Building2,
   LayoutDashboard,
+  Package,
   ShieldCheck,
+  Store,
+  Ticket,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -15,6 +18,7 @@ export interface NavItem {
   section: 'platform' | 'workspace';
   superAdminOnly?: boolean;
   agencyOnly?: boolean;
+  respectAccess?: boolean;
 }
 
 export const PORTAL_NAV_ITEMS: NavItem[] = [
@@ -53,6 +57,36 @@ export const PORTAL_NAV_ITEMS: NavItem[] = [
     section: 'workspace',
     agencyOnly: true,
   },
+  {
+    key: 'packages',
+    label: 'Packages',
+    href: '/packages',
+    icon: Package,
+    module: 'manage_packages',
+    section: 'workspace',
+    agencyOnly: true,
+    respectAccess: true,
+  },
+  {
+    key: 'bookings',
+    label: 'Bookings',
+    href: '/bookings',
+    icon: Ticket,
+    module: 'manage_bookings',
+    section: 'workspace',
+    agencyOnly: true,
+    respectAccess: true,
+  },
+  {
+    key: 'suppliers',
+    label: 'Suppliers',
+    href: '/suppliers',
+    icon: Store,
+    module: 'manage_suppliers',
+    section: 'workspace',
+    agencyOnly: true,
+    respectAccess: true,
+  },
 ];
 
 export const PAGE_META: Record<string, { title: string; crumb: string }> = {
@@ -61,4 +95,8 @@ export const PAGE_META: Record<string, { title: string; crumb: string }> = {
   '/agencies/new': { title: 'Onboard agency', crumb: 'Agencies' },
   '/roles': { title: 'Roles & Access', crumb: 'Platform' },
   '/users': { title: 'Team', crumb: 'Workspace' },
+  '/packages': { title: 'Packages', crumb: 'Workspace' },
+  '/packages/new': { title: 'Create package', crumb: 'Packages' },
+  '/bookings': { title: 'Bookings', crumb: 'Workspace' },
+  '/suppliers': { title: 'Suppliers', crumb: 'Workspace' },
 };

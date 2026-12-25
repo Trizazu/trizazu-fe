@@ -74,6 +74,15 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
     if (pathname.startsWith('/agencies/') && pathname !== '/agencies/new') {
       return { title: 'Agency details', crumb: 'Agencies' };
     }
+    if (pathname === '/packages/new') {
+      return { title: 'Create package', crumb: 'Packages' };
+    }
+    if (pathname.startsWith('/packages/')) {
+      return { title: 'Package', crumb: 'Packages' };
+    }
+    if (pathname.startsWith('/bookings/')) {
+      return { title: 'Bookings', crumb: 'Bookings' };
+    }
     return PAGE_META[pathname] ?? { title: 'Workspace', crumb: 'Trizazu' };
   }, [pathname]);
 
@@ -90,7 +99,10 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
 
   const visibleNav = PORTAL_NAV_ITEMS.filter((item) => {
     if (item.superAdminOnly) return isSuperAdmin;
-    if (item.agencyOnly) return !isSuperAdmin;
+    if (item.agencyOnly) {
+      if (isSuperAdmin) return false;
+      return item.respectAccess ? can(item.module, 'read') : true;
+    }
     return can(item.module, 'read');
   });
 

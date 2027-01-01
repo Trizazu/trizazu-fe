@@ -36,3 +36,27 @@ export function seatList(seats: { seatNumber: number }[]): string {
     .sort((a, b) => a - b)
     .join(', ');
 }
+
+export function bookingDisplayName(booking: {
+  customerName: string;
+  displayName?: string;
+  travellerDetailsPending?: boolean;
+  whatsappNumber?: string;
+}): string {
+  if (booking.displayName) return booking.displayName;
+  if (booking.travellerDetailsPending || !booking.customerName) {
+    return booking.whatsappNumber ? `Hold · ${booking.whatsappNumber}` : 'Traveller details pending';
+  }
+  return booking.customerName;
+}
+
+export function formatHoldRemaining(holdExpiresAt: string | null | undefined, now = Date.now()): string | null {
+  if (!holdExpiresAt) return null;
+  const remaining = new Date(holdExpiresAt).getTime() - now;
+  if (remaining <= 0) return 'Hold expired';
+  const totalSeconds = Math.ceil(remaining / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  if (minutes <= 0) return `${seconds}s left`;
+  return `${minutes}m ${seconds.toString().padStart(2, '0')}s left`;
+}

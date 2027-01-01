@@ -6,6 +6,8 @@ export function middleware(req: NextRequest) {
   if (
     pathname.startsWith('/api/bff') ||
     pathname.startsWith('/_next') ||
+    pathname.startsWith('/pay/') ||
+    pathname.startsWith('/receipt/') ||
     pathname === '/favicon.ico'
   ) {
     return NextResponse.next();

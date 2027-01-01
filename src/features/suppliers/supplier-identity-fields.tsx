@@ -2,7 +2,8 @@
 
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
-import { SUPPLIER_CATEGORIES, SupplierIdentityValues } from './supplier-form';
+import { SupplierIdentityValues } from './supplier-form';
+import { useSupplierCategories } from './use-supplier-categories';
 
 export function SupplierIdentityFields({
   values,
@@ -13,6 +14,9 @@ export function SupplierIdentityFields({
   errors: Partial<Record<keyof SupplierIdentityValues, string>>;
   onChange: (key: keyof SupplierIdentityValues, value: string) => void;
 }) {
+  const categoriesQuery = useSupplierCategories();
+  const categories = categoriesQuery.data ?? [];
+
   return (
     <>
       <Input
@@ -27,9 +31,9 @@ export function SupplierIdentityFields({
         error={errors.category}
         onChange={(event) => onChange('category', event.target.value)}
       >
-        <option value="">Select category...</option>
-        {SUPPLIER_CATEGORIES.map((item) => (
-          <option key={item.value} value={item.value}>
+        <option value="">{categoriesQuery.isLoading ? 'Loading categories...' : 'Select category...'}</option>
+        {categories.map((item) => (
+          <option key={item._id} value={item.code}>
             {item.label}
           </option>
         ))}

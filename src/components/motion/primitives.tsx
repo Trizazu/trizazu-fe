@@ -29,7 +29,7 @@ export function AnimatedCard({
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, delay, ease: [0.22, 1, 0.36, 1] }}
-      className={`rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-soft)] ${className}`}
+      className={`glass rounded-[20px] p-5 ${className}`}
     >
       {children}
     </motion.div>

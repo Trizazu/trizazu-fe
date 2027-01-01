@@ -6,6 +6,9 @@ import {
   Store,
   Ticket,
   Users,
+  Wallet,
+  BarChart3,
+  CreditCard,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -87,6 +90,36 @@ export const PORTAL_NAV_ITEMS: NavItem[] = [
     agencyOnly: true,
     respectAccess: true,
   },
+  {
+    key: 'finance',
+    label: 'Finance',
+    href: '/finance',
+    icon: Wallet,
+    module: 'manage_finance',
+    section: 'workspace',
+    agencyOnly: true,
+    respectAccess: true,
+  },
+  {
+    key: 'analytics',
+    label: 'Analytics',
+    href: '/analytics',
+    icon: BarChart3,
+    module: 'manage_analytics',
+    section: 'workspace',
+    agencyOnly: true,
+    respectAccess: true,
+  },
+  {
+    key: 'payments',
+    label: 'Payments',
+    href: '/settings/payments',
+    icon: CreditCard,
+    module: 'manage_settings',
+    section: 'workspace',
+    agencyOnly: true,
+    respectAccess: true,
+  },
 ];
 
 export const PAGE_META: Record<string, { title: string; crumb: string }> = {
@@ -99,4 +132,7 @@ export const PAGE_META: Record<string, { title: string; crumb: string }> = {
   '/packages/new': { title: 'Create package', crumb: 'Packages' },
   '/bookings': { title: 'Bookings', crumb: 'Workspace' },
   '/suppliers': { title: 'Suppliers', crumb: 'Workspace' },
+  '/finance': { title: 'Finance', crumb: 'Workspace' },
+  '/analytics': { title: 'Analytics', crumb: 'Workspace' },
+  '/settings/payments': { title: 'Payments', crumb: 'Settings' },
 };

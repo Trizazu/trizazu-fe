@@ -1,11 +1,16 @@
 import { API_ENDPOINTS } from '@/core/api/endpoints';
 import { httpClient, unwrap } from '@/core/api/http-client';
-import type { SupplierCategory } from './supplier-form';
+
+export interface SupplierCategoryRecord {
+  _id: string;
+  code: string;
+  label: string;
+}
 
 export interface SupplierRecord {
   _id: string;
   name: string;
-  category: SupplierCategory;
+  category: string;
   destination: string;
   mobile: string;
   transactionCount: number;
@@ -34,7 +39,7 @@ export interface SupplierDetail extends SupplierRecord {
 
 export interface SupplierPayload {
   name: string;
-  category: SupplierCategory;
+  category: string;
   destination: string;
   mobile: string;
 }
@@ -47,6 +52,15 @@ export interface SupplierSaveResult {
 export const suppliersService = {
   list() {
     return unwrap<SupplierRecord[]>(httpClient.get(API_ENDPOINTS.suppliers.base));
+  },
+  listCategories() {
+    return unwrap<SupplierCategoryRecord[]>(httpClient.get(API_ENDPOINTS.suppliers.categories));
+  },
+  createCategory(label: string) {
+    return unwrap<SupplierCategoryRecord>(httpClient.post(API_ENDPOINTS.suppliers.categories, { label }));
+  },
+  removeCategory(id: string) {
+    return unwrap<{ deleted: boolean }>(httpClient.delete(API_ENDPOINTS.suppliers.category(id)));
   },
   get(id: string) {
     return unwrap<SupplierDetail>(httpClient.get(API_ENDPOINTS.suppliers.byId(id)));

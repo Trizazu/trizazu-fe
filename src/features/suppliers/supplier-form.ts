@@ -10,13 +10,20 @@ export const SUPPLIER_CATEGORIES = [
   { value: 'OTHER_SERVICES', label: 'Other Services' },
 ] as const;
 
-export type SupplierCategory = (typeof SUPPLIER_CATEGORIES)[number]['value'];
+export type SupplierCategory = string;
 
 const LABELS = Object.fromEntries(SUPPLIER_CATEGORIES.map((item) => [item.value, item.label]));
 
-export function categoryLabel(value?: string | null): string {
+export function categoryLabel(value?: string | null, labels?: Record<string, string>): string {
   if (!value) return '—';
-  return LABELS[value] ?? value;
+  if (labels?.[value]) return labels[value];
+  if (LABELS[value]) return LABELS[value];
+  return value
+    .toLowerCase()
+    .split('_')
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
 }
 
 export interface SupplierIdentityValues {

@@ -6,7 +6,7 @@ import { ActionMenu } from '@/components/ui/action-menu';
 import { Badge } from '@/components/ui/badge';
 import { Select } from '@/components/ui/select';
 import { formatInr } from '@/features/packages/package-math';
-import { BOOKING_STATUS_LABEL, PAYMENT_STATUS_LABEL, seatList } from './booking-math';
+import { BOOKING_STATUS_LABEL, bookingDisplayName, formatHoldRemaining, PAYMENT_STATUS_LABEL, seatList } from './booking-math';
 import type { BookingRecord, BookingStatus, PaymentStatus } from './bookings.service';
 
 function statusTone(status: BookingStatus): 'amber' | 'emerald' | 'stone' {
@@ -52,8 +52,9 @@ export function BookingTable({
       if (payment !== 'ALL' && booking.paymentStatus !== payment) return false;
       if (!query) return true;
       return (
-        booking.customerName.toLowerCase().includes(query) ||
-        booking.mobile.includes(query)
+        bookingDisplayName(booking).toLowerCase().includes(query) ||
+        booking.mobile.includes(query) ||
+        (booking.whatsappNumber ?? '').includes(query)
       );
     });
   }, [bookings, payment, search, status]);
@@ -142,7 +143,12 @@ export function BookingTable({
                 <tbody className="divide-y divide-[var(--border-subtle)]">
                   {filtered.map((booking) => (
                     <tr key={booking._id}>
-                      <td className="px-4 py-3.5 font-medium">{booking.customerName}</td>
+                      <td className="px-4 py-3.5 font-medium">
+                        {bookingDisplayName(booking)}
+                        {booking.status === 'PAYMENT_PENDING' && booking.holdExpiresAt && (
+                          <p className="mt-0.5 text-xs font-normal text-[var(--text-muted)]">{formatHoldRemaining(booking.holdExpiresAt)}</p>
+                        )}
+                      </td>
                       <td className="whitespace-nowrap px-4 py-3.5">{booking.mobile}</td>
                       <td className="whitespace-nowrap px-4 py-3.5">{seatList(booking.seats)}</td>
                       <td className="whitespace-nowrap px-4 py-3.5">{formatInr(booking.totalAmount)}</td>
@@ -163,8 +169,11 @@ export function BookingTable({
               <article key={booking._id} className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-soft)]">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="font-medium">{booking.customerName}</p>
+                    <p className="font-medium">{bookingDisplayName(booking)}</p>
                     <p className="text-xs text-[var(--text-muted)]">{booking.mobile}</p>
+                    {booking.status === 'PAYMENT_PENDING' && booking.holdExpiresAt && (
+                      <p className="text-xs text-[var(--text-muted)]">{formatHoldRemaining(booking.holdExpiresAt)}</p>
+                    )}
                   </div>
                   {menu(booking)}
                 </div>

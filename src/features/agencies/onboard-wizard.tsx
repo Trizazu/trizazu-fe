@@ -129,7 +129,7 @@ export function OnboardWizard() {
               <span
                 className={`mt-0.5 flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold ${
                   done || active
-                    ? 'bg-[var(--brand-primary)] text-white dark:text-stone-950'
+                    ? 'bg-[var(--btn)] text-[var(--bt)]'
                     : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]'
                 }`}
               >

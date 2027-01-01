@@ -18,7 +18,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
         <select
           ref={ref}
           className={cn(
-            'h-11 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 text-sm text-[var(--text-primary)] outline-none transition focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-soft)]',
+            'h-11 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--in)] px-3.5 text-sm text-[var(--text-primary)] outline-none transition focus:border-[#A9A7B6] focus:shadow-[0_0_0_3px_rgba(169,167,182,.25)]',
             error && 'border-[var(--danger)]',
             className,
           )}

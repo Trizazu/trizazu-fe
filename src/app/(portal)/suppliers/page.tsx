@@ -15,8 +15,10 @@ import { cn } from '@/core/utils/cn';
 import { formatInr } from '@/features/packages/package-math';
 import { SupplierDetailDrawer } from '@/features/suppliers/supplier-detail-drawer';
 import { SupplierFormDrawer } from '@/features/suppliers/supplier-form-drawer';
-import { SUPPLIER_CATEGORIES, SupplierIdentityValues, categoryLabel } from '@/features/suppliers/supplier-form';
+import { SupplierIdentityValues, categoryLabel } from '@/features/suppliers/supplier-form';
 import { SupplierRecord, SupplierSaveResult, suppliersService } from '@/features/suppliers/suppliers.service';
+import { categoryLabelMap, useSupplierCategories } from '@/features/suppliers/use-supplier-categories';
+import { Input } from '@/components/ui/input';
 
 type Notice = { tone: 'success' | 'warning' | 'error'; text: string };
 type SortMode = 'recent' | 'name';
@@ -46,6 +48,10 @@ export default function SuppliersPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [viewing, setViewing] = useState<SupplierRecord | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<SupplierRecord | null>(null);
+  const [categoryOpen, setCategoryOpen] = useState(false);
+  const [categoryLabelInput, setCategoryLabelInput] = useState('');
+  const [categoryError, setCategoryError] = useState<string | null>(null);
+  const [deleteCategoryId, setDeleteCategoryId] = useState<string | null>(null);
 
   useEffect(() => {
     if (isSuperAdmin) router.replace('/dashboard');
@@ -57,6 +63,9 @@ export default function SuppliersPage() {
     enabled: !isSuperAdmin && can('manage_suppliers', 'read'),
   });
 
+  const categoriesQuery = useSupplierCategories();
+  const categories = categoriesQuery.data ?? [];
+  const labels = categoryLabelMap(categories);
   const suppliers = suppliersQuery.data ?? [];
 
   const replaceInCache = (supplier: SupplierRecord) => {
@@ -107,6 +116,31 @@ export default function SuppliersPage() {
     },
   });
 
+  const createCategoryMutation = useMutation({
+    mutationFn: () => suppliersService.createCategory(categoryLabelInput.trim()),
+    onSuccess: async () => {
+      setCategoryLabelInput('');
+      setCategoryError(null);
+      setCategoryOpen(false);
+      setNotice({ tone: 'success', text: 'Category added.' });
+      await queryClient.invalidateQueries({ queryKey: ['supplier-categories'] });
+    },
+    onError: (error) => setCategoryError(messageFrom(error, 'Could not add the category.')),
+  });
+
+  const deleteCategoryMutation = useMutation({
+    mutationFn: () => suppliersService.removeCategory(deleteCategoryId!),
+    onSuccess: async () => {
+      setDeleteCategoryId(null);
+      setNotice({ tone: 'success', text: 'Category deleted.' });
+      await queryClient.invalidateQueries({ queryKey: ['supplier-categories'] });
+    },
+    onError: (error) => {
+      setDeleteCategoryId(null);
+      setNotice({ tone: 'error', text: messageFrom(error, 'Could not delete the category.') });
+    },
+  });
+
   const destinations = useMemo(() => {
     return [...new Set(suppliers.map((item) => item.destination))].sort((a, b) =>
       a.localeCompare(b, 'en', { sensitivity: 'base' }),
@@ -144,11 +178,18 @@ export default function SuppliersPage() {
           title="Suppliers"
           description="Hotels, drivers, transport and other people you pay. Open a supplier to see every payment."
           actions={
-            can('manage_suppliers', 'add') ? (
-              <Button onClick={openCreate}>
-                <Plus className="h-4 w-4" /> Add supplier
-              </Button>
-            ) : undefined
+            <>
+              {can('manage_suppliers', 'add') && (
+                <Button variant="secondary" onClick={() => { setCategoryError(null); setCategoryOpen(true); }}>
+                  Add category
+                </Button>
+              )}
+              {can('manage_suppliers', 'add') && (
+                <Button onClick={openCreate}>
+                  <Plus className="h-4 w-4" /> Add supplier
+                </Button>
+              )}
+            </>
           }
         />
 
@@ -163,6 +204,32 @@ export default function SuppliersPage() {
           >
             {notice.text}
           </div>
+        )}
+
+        {can('manage_suppliers', 'read') && categories.length > 0 && (
+          <section className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-soft)]">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)]">Categories</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {categories.map((item) => (
+                <span
+                  key={item._id}
+                  className="inline-flex items-center gap-2 rounded-full bg-[var(--bg-subtle)] px-3 py-1 text-xs text-[var(--text-secondary)]"
+                >
+                  {item.label}
+                  {can('manage_suppliers', 'delete') && (
+                    <button
+                      type="button"
+                      className="text-[var(--danger)]"
+                      onClick={() => setDeleteCategoryId(item._id)}
+                      aria-label={`Delete ${item.label}`}
+                    >
+                      ×
+                    </button>
+                  )}
+                </span>
+              ))}
+            </div>
+          </section>
         )}
 
         {!can('manage_suppliers', 'read') ? (
@@ -200,8 +267,8 @@ export default function SuppliersPage() {
               </div>
               <Select label="Category" value={category} onChange={(event) => setCategory(event.target.value)}>
                 <option value="ALL">All categories</option>
-                {SUPPLIER_CATEGORIES.map((item) => (
-                  <option key={item.value} value={item.value}>
+                {categories.map((item) => (
+                  <option key={item._id} value={item.code}>
                     {item.label}
                   </option>
                 ))}
@@ -262,7 +329,7 @@ export default function SuppliersPage() {
                             className="cursor-pointer hover:bg-[var(--bg-subtle)]/40"
                           >
                             <td className="px-4 py-3.5 font-medium">{supplier.name}</td>
-                            <td className="whitespace-nowrap px-4 py-3.5">{categoryLabel(supplier.category)}</td>
+                            <td className="whitespace-nowrap px-4 py-3.5">{categoryLabel(supplier.category, labels)}</td>
                             <td className="whitespace-nowrap px-4 py-3.5">{supplier.destination}</td>
                             <td className="whitespace-nowrap px-4 py-3.5">{supplier.mobile}</td>
                             <td className="whitespace-nowrap px-4 py-3.5">{supplier.transactionCount}</td>
@@ -286,7 +353,7 @@ export default function SuppliersPage() {
                         <div>
                           <p className="font-medium">{supplier.name}</p>
                           <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                            {categoryLabel(supplier.category)} · {supplier.destination}
+                            {categoryLabel(supplier.category, labels)} · {supplier.destination}
                           </p>
                         </div>
                         <p className="text-sm font-medium">{formatInr(supplier.totalPaid)}</p>
@@ -331,6 +398,44 @@ export default function SuppliersPage() {
             setFormOpen(true);
           }}
           onDelete={setDeleteTarget}
+        />
+        {categoryOpen && (
+          <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
+            <button type="button" className="absolute inset-0 bg-black/45" onClick={() => setCategoryOpen(false)} aria-label="Close" />
+            <form
+              className="relative z-10 w-full max-w-md space-y-4 rounded-[20px] border border-[var(--border-subtle)] bg-[var(--solid)] p-6 shadow-[var(--shadow-soft)]"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (!categoryLabelInput.trim()) {
+                  setCategoryError('Enter a category name');
+                  return;
+                }
+                createCategoryMutation.mutate();
+              }}
+            >
+              <h2 className="font-display text-2xl">Add category</h2>
+              <p className="text-sm text-[var(--text-secondary)]">Use any name that matches how you buy for a trip. Hotels, fuel, guides, permits.</p>
+              <Input
+                label="Category name"
+                value={categoryLabelInput}
+                error={categoryError ?? undefined}
+                onChange={(event) => setCategoryLabelInput(event.target.value)}
+              />
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="secondary" onClick={() => setCategoryOpen(false)}>Cancel</Button>
+                <Button type="submit" loading={createCategoryMutation.isPending}>Add category</Button>
+              </div>
+            </form>
+          </div>
+        )}
+        <ConfirmDialog
+          open={Boolean(deleteCategoryId)}
+          title="Delete category"
+          description="This category will be removed if no supplier or expense is using it."
+          confirmLabel="Delete category"
+          loading={deleteCategoryMutation.isPending}
+          onClose={() => setDeleteCategoryId(null)}
+          onConfirm={() => deleteCategoryMutation.mutate()}
         />
         <ConfirmDialog
           open={Boolean(deleteTarget)}

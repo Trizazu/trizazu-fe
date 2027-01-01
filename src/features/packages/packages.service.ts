@@ -1,7 +1,8 @@
 import { API_ENDPOINTS } from '@/core/api/endpoints';
 import { httpClient, unwrap } from '@/core/api/http-client';
 import { PaginatedResponse } from '../agencies/agencies.service';
-import type { SupplierCategory } from '../suppliers/supplier-form';
+
+export type PackageFinanceStatus = 'OPEN' | 'IN_FINANCE' | 'SETTLED';
 
 export interface PackageRecord {
   _id: string;
@@ -14,7 +15,33 @@ export interface PackageRecord {
   totalSeats: number;
   expectedTotalCost: number;
   sellingPricePerSeat: number;
+  minimumSellingPricePerSeat: number;
+  financeStatus?: PackageFinanceStatus;
   createdAt: string;
+}
+
+export interface ProfitabilityScenario {
+  label: string;
+  groups: number[];
+  seats: number;
+  revenue: number;
+}
+
+export interface ProfitabilityRecord {
+  maximumPotentialRevenue: number;
+  expectedExpenses: number;
+  expectedProfit: number;
+  expectedProfitMargin: number;
+  breakEvenSeats: number;
+  bestRevenueScenario: ProfitabilityScenario;
+  scenarios: ProfitabilityScenario[];
+  actualCollectedRevenue: number;
+  actualExpenses: number;
+  actualProfit: number;
+  occupancyPercent: number;
+  confirmedRevenue?: number;
+  minimumSellingPricePerSeat?: number;
+  sellingPricePerSeat?: number;
 }
 
 export interface ExpenseRecord {
@@ -22,7 +49,7 @@ export interface ExpenseRecord {
   packageId: string;
   supplierId: string | null;
   supplierName: string;
-  category: SupplierCategory | null;
+  category: string | null;
   destination: string;
   mobile: string;
   description: string;
@@ -31,6 +58,15 @@ export interface ExpenseRecord {
   hasBill: boolean;
   billOriginalName: string;
   createdAt: string;
+}
+
+export interface PackageWorkspaceSummary {
+  totalTrips: number;
+  customersServed: number;
+  revenueCollected: number;
+  actualExpenses: number;
+  actualProfit: number;
+  profitMargin: number | null;
 }
 
 export interface CreatePackagePayload {
@@ -43,11 +79,12 @@ export interface CreatePackagePayload {
   totalSeats: number;
   expectedTotalCost: number;
   sellingPricePerSeat: number;
+  minimumSellingPricePerSeat: number;
 }
 
 export interface CreateExpensePayload {
   supplierName: string;
-  category: SupplierCategory;
+  category: string;
   destination: string;
   mobile: string;
   amount: number;
@@ -73,11 +110,38 @@ export const packagesService = {
       httpClient.get(API_ENDPOINTS.packages.base, { params }),
     );
   },
+  summary() {
+    return unwrap<PackageWorkspaceSummary>(httpClient.get(API_ENDPOINTS.packages.summary));
+  },
   get(id: string) {
     return unwrap<PackageRecord>(httpClient.get(API_ENDPOINTS.packages.byId(id)));
   },
   create(payload: CreatePackagePayload) {
     return unwrap<PackageRecord>(httpClient.post(API_ENDPOINTS.packages.base, payload));
+  },
+  remove(id: string) {
+    return unwrap<{ deleted: boolean }>(httpClient.delete(API_ENDPOINTS.packages.byId(id)));
+  },
+  listCategories() {
+    return unwrap<Array<{ _id: string; code: string; label: string }>>(
+      httpClient.get(API_ENDPOINTS.packages.categories),
+    );
+  },
+  markComplete(id: string) {
+    return unwrap<PackageRecord>(httpClient.post(API_ENDPOINTS.packages.complete(id)));
+  },
+  previewProfitability(payload: {
+    totalSeats: number;
+    sellingPricePerSeat: number;
+    minimumSellingPricePerSeat: number;
+    expectedTotalCost: number;
+  }) {
+    return unwrap<ProfitabilityRecord>(
+      httpClient.post(API_ENDPOINTS.packages.profitabilityPreview, payload),
+    );
+  },
+  profitability(id: string) {
+    return unwrap<ProfitabilityRecord>(httpClient.get(API_ENDPOINTS.packages.profitability(id)));
   },
   listExpenses(id: string) {
     return unwrap<ExpenseRecord[]>(httpClient.get(API_ENDPOINTS.packages.expenses(id)));

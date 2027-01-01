@@ -5,62 +5,53 @@ import type { ReactNode } from 'react';
 import {
   ArrowRight,
   Building2,
-  MapPin,
+  IndianRupee,
+  Map as MapIcon,
+  Plus,
   ShieldCheck,
   Sparkles,
   Users,
 } from 'lucide-react';
 import Link from 'next/link';
+import { PackageCard } from '@/components/packages/package-card';
 import { AnimatedCard, PageTransition } from '@/components/motion/primitives';
 import { ActionMenu } from '@/components/ui/action-menu';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Can } from '@/core/auth/can.component';
 import { useAuth } from '@/core/auth/auth.provider';
 import { displayFirstName, formatDate, greetingForNow, initials } from '@/core/utils/greeting';
 import { businessTypeLabel, roleLabel } from '@/core/utils/modules';
 import { agenciesService } from '@/features/agencies/agencies.service';
 import { useAgencyActions } from '@/features/agencies/use-agency-actions';
+import { bookingsService } from '@/features/bookings/bookings.service';
+import { formatDateOnly, formatInr } from '@/features/packages/package-math';
+import { packagesService } from '@/features/packages/packages.service';
 import { rolesService } from '@/features/roles/roles.service';
 import { usersService } from '@/features/users/users.service';
 
 function StatCard({
   label,
   value,
-  hint,
-  delay = 0,
   icon,
-  tone = 'default',
 }: {
   label: string;
   value: string | number;
-  hint: string;
-  delay?: number;
   icon: ReactNode;
-  tone?: 'default' | 'brand' | 'amber';
 }) {
-  const valueClass =
-    tone === 'brand'
-      ? 'text-[var(--brand-primary)]'
-      : tone === 'amber'
-        ? 'text-[var(--accent-amber-strong)]'
-        : 'text-[var(--text-primary)]';
-
   return (
-    <AnimatedCard delay={delay}>
-      <div className="flex items-start justify-between gap-3">
-        <p className="text-xs text-[var(--text-secondary)]">{label}</p>
-        <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[var(--bg-subtle)] text-[var(--brand-primary)]">
-          {icon}
-        </span>
-      </div>
-      <p className={`font-display mt-3 text-4xl ${valueClass}`}>{value}</p>
-      <p className="mt-2 text-xs text-[var(--text-muted)]">{hint}</p>
-    </AnimatedCard>
+    <div className="tz-stat glass">
+      <p className="tz-stat-label">
+        <span className="tz-stat-icon">{icon}</span>
+        {label}
+      </p>
+      <p className="tz-stat-value">{value}</p>
+    </div>
   );
 }
 
 export default function DashboardPage() {
-  const { user, isSuperAdmin, isImpersonating, access } = useAuth();
+  const { user, isSuperAdmin, isImpersonating, access, can } = useAuth();
   const agencyActions = useAgencyActions();
 
   const agenciesQuery = useQuery({
@@ -81,6 +72,24 @@ export default function DashboardPage() {
     enabled: !isSuperAdmin && Boolean(access.manage_users?.actions.includes('read')),
   });
 
+  const packagesQuery = useQuery({
+    queryKey: ['packages', 'home'],
+    queryFn: () => packagesService.list({ page: 1, limit: 50 }),
+    enabled: !isSuperAdmin && can('manage_packages', 'read'),
+  });
+
+  const summaryQuery = useQuery({
+    queryKey: ['packages', 'summary'],
+    queryFn: () => packagesService.summary(),
+    enabled: !isSuperAdmin && can('manage_packages', 'read'),
+  });
+
+  const bookingsQuery = useQuery({
+    queryKey: ['bookings-overview'],
+    queryFn: () => bookingsService.overview(),
+    enabled: !isSuperAdmin && can('manage_bookings', 'read'),
+  });
+
   const agencies = agenciesQuery.data?.items ?? [];
   const totalAgencies = agenciesQuery.data?.meta.total ?? 0;
   const activeCount = agencies.filter((a) => a.status === 'ACTIVE').length;
@@ -91,31 +100,21 @@ export default function DashboardPage() {
     return (
       <PageTransition>
         <div className="space-y-6">
-          <section className="relative overflow-hidden rounded-[28px] bg-[#13261e] px-6 py-8 text-stone-100 shadow-[var(--shadow-soft)] lg:px-8">
-            <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-emerald-500/15 blur-3xl" />
-            <div className="pointer-events-none absolute -bottom-20 left-1/3 h-48 w-48 rounded-full bg-amber-400/15 blur-3xl" />
-            <div className="relative flex flex-wrap items-end justify-between gap-6">
-              <div className="max-w-2xl">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-300">
-                  Platform overview
-                </p>
-                <h1 className="font-display mt-2 text-4xl tracking-tight">
-                  {greetingForNow()}, {displayFirstName(user?.fullName)}
-                </h1>
-                <p className="mt-3 text-sm leading-relaxed text-emerald-100/75">
-                  Onboard travel clients, give them an email login, and switch into their workspace only when you need to support them.
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-3">
-                <Link href="/agencies/new">
-                  <Button variant="amber">Onboard agency</Button>
-                </Link>
-                <Link href="/agencies">
-                  <Button className="border-white/15 bg-white text-stone-900 hover:bg-stone-100">
-                    View agencies
-                  </Button>
-                </Link>
-              </div>
+          <section className="tz-hero">
+            <p className="tz-eyebrow">Platform overview</p>
+            <h1 className="tz-hero-title font-display">
+              {greetingForNow()}, {displayFirstName(user?.fullName)}.
+            </h1>
+            <p className="tz-hero-copy mb-5 max-w-2xl text-sm leading-relaxed">
+              Onboard travel clients, give them an email login, and switch into their workspace only when you need to support them.
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <Link href="/agencies/new">
+                <Button>Onboard agency</Button>
+              </Link>
+              <Link href="/agencies">
+                <Button variant="secondary">View agencies</Button>
+              </Link>
             </div>
           </section>
 
@@ -123,31 +122,22 @@ export default function DashboardPage() {
             <StatCard
               label="Agencies onboarded"
               value={agenciesQuery.isLoading ? '—' : totalAgencies}
-              hint="Each client has one owner login"
-              icon={<Building2 className="h-4 w-4" />}
+              icon={<Building2 className="h-3.5 w-3.5" />}
             />
             <StatCard
               label="Active clients"
               value={agenciesQuery.isLoading ? '—' : activeCount}
-              hint="Ready for owner sign-in"
-              icon={<Sparkles className="h-4 w-4" />}
-              tone="brand"
-              delay={0.04}
+              icon={<Sparkles className="h-3.5 w-3.5" />}
             />
             <StatCard
               label="Needs attention"
               value={agenciesQuery.isLoading ? '—' : attentionCount}
-              hint="Suspended or inactive agencies"
-              icon={<ShieldCheck className="h-4 w-4" />}
-              tone="amber"
-              delay={0.08}
+              icon={<ShieldCheck className="h-3.5 w-3.5" />}
             />
             <StatCard
               label="Staff roles"
               value={rolesQuery.data?.length ?? '—'}
-              hint="Assigned later by the agency owner"
-              icon={<Users className="h-4 w-4" />}
-              delay={0.12}
+              icon={<Users className="h-3.5 w-3.5" />}
             />
           </div>
 
@@ -272,42 +262,41 @@ export default function DashboardPage() {
 
   const agency = user?.agency;
   const team = usersQuery.data?.items ?? [];
-  const city = [agency?.address?.city, agency?.address?.state].filter(Boolean).join(', ');
-  const address = [agency?.address?.line1, city, agency?.address?.pincode]
-    .filter(Boolean)
-    .join(', ');
+  const packages = packagesQuery.data?.items ?? [];
+  const bookings = bookingsQuery.data ?? [];
+  const bookingById = new Map(bookings.map((item) => [item._id, item]));
+  const today = new Date().toISOString().slice(0, 10);
+  const summary = summaryQuery.data;
+  const summaryReady = Boolean(summary) && !summaryQuery.isLoading;
+  const recentPackages = [...packages].slice(0, 3);
+  const upcoming = packages
+    .filter((pkg) => pkg.departureDate.slice(0, 10) >= today)
+    .sort((a, b) => a.departureDate.localeCompare(b.departureDate))
+    .slice(0, 5);
+  const completed = packages
+    .filter((pkg) => pkg.returnDate.slice(0, 10) < today)
+    .slice(0, 5);
 
   return (
     <PageTransition>
       <div className="space-y-6">
-        <section className="overflow-hidden rounded-[28px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-6 py-8 shadow-[var(--shadow-soft)] lg:px-8">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--accent-amber-strong)]">
-                {isImpersonating ? 'Client workspace' : 'Agency overview'}
-              </p>
-              <h1 className="font-display mt-2 text-4xl tracking-tight">
-                {agency?.agencyName ?? 'Your agency'}
-              </h1>
-              <p className="mt-2 text-sm text-[var(--text-secondary)]">
-                {agency?.agencyCode ?? 'Workspace'} · {businessTypeLabel(agency?.businessType)} · signed in as {user?.fullName}
-              </p>
-              <div className="mt-4 flex flex-wrap gap-2">
-                <Badge tone={agency?.status === 'ACTIVE' ? 'emerald' : 'danger'}>
-                  {agency?.status ?? 'ACTIVE'}
-                </Badge>
-                <Badge tone="amber">{roleLabel(user?.roleCode)}</Badge>
-                {city && (
-                  <Badge tone="stone">
-                    <MapPin className="mr-1 h-3 w-3" />
-                    {city}
-                  </Badge>
-                )}
-              </div>
-            </div>
+        <section className="tz-hero">
+          <p className="tz-eyebrow">{isImpersonating ? 'Client workspace' : 'Welcome back'}</p>
+          <h1 className="tz-hero-title font-display">
+            {greetingForNow()}, {displayFirstName(user?.fullName)}.
+          </h1>
+          <p className="tz-hero-copy mb-5 text-sm">Your business at a glance.</p>
+          <div className="flex flex-wrap gap-3">
+            <Can module="manage_packages" action="add">
+              <Link href="/packages/new">
+                <Button>
+                  <Plus className="h-4 w-4" /> Create Package
+                </Button>
+              </Link>
+            </Can>
             {access.manage_users?.actions.includes('read') && (
               <Link href="/users">
-                <Button>
+                <Button variant="secondary">
                   Manage team <ArrowRight className="h-4 w-4" />
                 </Button>
               </Link>
@@ -315,33 +304,127 @@ export default function DashboardPage() {
           </div>
         </section>
 
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard
-            label="Team members"
-            value={usersQuery.data?.meta.total ?? '—'}
-            hint="Staff created by this agency"
-            icon={<Users className="h-4 w-4" />}
+            label="Revenue collected"
+            value={summaryReady ? formatInr(summary!.revenueCollected) : '—'}
+            icon={<IndianRupee className="h-3.5 w-3.5" />}
           />
           <StatCard
-            label="Your access"
-            value={roleLabel(user?.roleCode)}
-            hint="Permissions come from this role"
-            icon={<ShieldCheck className="h-4 w-4" />}
-            tone="brand"
-            delay={0.04}
+            label="Customers served"
+            value={summaryReady ? summary!.customersServed : '—'}
+            icon={<Users className="h-3.5 w-3.5" />}
           />
           <StatCard
-            label="Agency status"
-            value={agency?.status ?? 'ACTIVE'}
-            hint={agency?.currency ? `${agency.currency} · ${agency.timezone ?? 'Asia/Kolkata'}` : 'Workspace is ready'}
-            icon={<Building2 className="h-4 w-4" />}
-            delay={0.08}
+            label="Actual profit"
+            value={summaryReady ? formatInr(summary!.actualProfit) : '—'}
+            icon={<Sparkles className="h-3.5 w-3.5" />}
           />
+          <StatCard
+            label="Profit margin"
+            value={
+              summaryReady
+                ? summary!.profitMargin == null
+                  ? '—'
+                  : `${summary!.profitMargin}%`
+                : '—'
+            }
+            icon={<MapIcon className="h-3.5 w-3.5" />}
+          />
+        </div>
+
+        <AnimatedCard className="p-6">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h2 className="font-display text-xl">Recent packages</h2>
+            <Link href="/packages">
+              <Button variant="ghost" size="sm">View all</Button>
+            </Link>
+          </div>
+          {packagesQuery.isLoading ? (
+            <div className="grid gap-4 md:grid-cols-3">
+              {Array.from({ length: 3 }).map((_, index) => (
+                <div key={index} className="h-56 animate-pulse rounded-[20px] bg-[var(--bg-subtle)]" />
+              ))}
+            </div>
+          ) : recentPackages.length ? (
+            <div className="grid gap-4 md:grid-cols-3">
+              {recentPackages.map((pkg) => {
+                const booking = bookingById.get(pkg._id);
+                return (
+                  <PackageCard
+                    key={pkg._id}
+                    href={`/packages/${pkg._id}`}
+                    name={pkg.name}
+                    destination={pkg.destination}
+                    days={pkg.days}
+                    nights={pkg.nights}
+                    departureDate={pkg.departureDate}
+                    returnDate={pkg.returnDate}
+                    totalSeats={pkg.totalSeats}
+                    availableSeats={booking?.availableSeats}
+                    bookedSeats={booking?.bookedSeats}
+                    price={pkg.sellingPricePerSeat}
+                  />
+                );
+              })}
+            </div>
+          ) : (
+            <p className="py-8 text-center text-sm text-[var(--text-muted)]">
+              No packages yet. Create the first trip to see it here.
+            </p>
+          )}
+        </AnimatedCard>
+
+        <div className="grid gap-5 lg:grid-cols-2">
+          <AnimatedCard className="p-6">
+            <h2 className="font-display text-xl">Upcoming trips</h2>
+            <div className="mt-4 space-y-2">
+              {upcoming.length ? (
+                upcoming.map((pkg) => (
+                  <Link
+                    key={pkg._id}
+                    href={`/packages/${pkg._id}`}
+                    className="flex items-center justify-between gap-3 rounded-2xl px-1 py-2 text-sm hover:bg-[var(--bg-subtle)]"
+                  >
+                    <span>{pkg.name}</span>
+                    <span className="text-[var(--text-secondary)]">{formatDateOnly(pkg.departureDate)}</span>
+                  </Link>
+                ))
+              ) : (
+                <p className="text-sm text-[var(--text-muted)]">No upcoming trips.</p>
+              )}
+            </div>
+          </AnimatedCard>
+
+          <AnimatedCard className="p-6">
+            <h2 className="font-display text-xl">Recently completed</h2>
+            <div className="mt-4 space-y-2">
+              {completed.length ? (
+                completed.map((pkg) => (
+                  <Link
+                    key={pkg._id}
+                    href={`/packages/${pkg._id}`}
+                    className="flex items-center justify-between gap-3 rounded-2xl px-1 py-2 text-sm hover:bg-[var(--bg-subtle)]"
+                  >
+                    <span>{pkg.name}</span>
+                    <span className="text-[var(--text-secondary)]">
+                      {bookingById.get(pkg._id)?.bookedSeats ?? 0} travellers
+                    </span>
+                  </Link>
+                ))
+              ) : (
+                <p className="text-sm text-[var(--text-muted)]">None yet.</p>
+              )}
+            </div>
+          </AnimatedCard>
         </div>
 
         <div className="grid gap-5 xl:grid-cols-[1.05fr_0.95fr]">
           <AnimatedCard delay={0.16} className="p-6">
             <h2 className="font-display text-xl">Agency details</h2>
+            <p className="mt-1 text-xs text-[var(--text-secondary)]">
+              {agency?.agencyName ?? 'Your agency'} · {agency?.agencyCode ?? 'Workspace'} · {businessTypeLabel(agency?.businessType)} · {roleLabel(user?.roleCode)}
+            </p>
             <dl className="mt-4 grid gap-4 sm:grid-cols-2">
               <Detail label="Legal name" value={agency?.legalName || agency?.agencyName || '—'} />
               <Detail label="Agency email" value={agency?.email || '—'} />
@@ -350,7 +433,14 @@ export default function DashboardPage() {
               <Detail label="GST" value={agency?.gstNumber || '—'} />
               <Detail label="PAN" value={agency?.panNumber || '—'} />
               <Detail label="Timezone" value={agency?.timezone || 'Asia/Kolkata'} />
-              <Detail label="Address" value={address || '—'} />
+              <Detail
+                label="Address"
+                value={
+                  [agency?.address?.line1, agency?.address?.city, agency?.address?.state, agency?.address?.pincode]
+                    .filter(Boolean)
+                    .join(', ') || '—'
+                }
+              />
             </dl>
           </AnimatedCard>
 

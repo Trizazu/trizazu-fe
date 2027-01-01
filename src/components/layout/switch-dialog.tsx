@@ -25,13 +25,13 @@ export function SwitchDialog({
 
   return (
     <Modal open={open} onClose={onClose}>
-      <div className="relative overflow-hidden bg-[#13261e] px-6 py-6 text-stone-100">
-        <div className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-amber-400/15 blur-2xl" />
-        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-300">
+      <div className="relative overflow-hidden bg-[#232326] px-6 py-6 text-[#F2F2F2]">
+        <div className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-[#373451]/50 blur-2xl" />
+        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#A9A7B6]">
           Switch account
         </p>
         <h2 className="font-display mt-1 text-2xl">Enter {agency.agencyName}</h2>
-        <p className="mt-2 max-w-md text-sm leading-relaxed text-emerald-100/70">
+        <p className="mt-2 max-w-md text-sm leading-relaxed text-[#92929A]">
           You will see this client portal as their owner. Super Admin stays attached, so you can switch back at any time.
         </p>
       </div>
@@ -49,11 +49,11 @@ export function SwitchDialog({
               </span>
             </div>
           </div>
-          <ArrowRight className="h-4 w-4 text-[var(--accent-amber-strong)]" />
-          <div className="rounded-2xl bg-[var(--accent-amber-soft)] px-3 py-3">
-            <p className="text-[10px] uppercase tracking-[0.16em] text-[var(--accent-amber)]">To</p>
+          <ArrowRight className="h-4 w-4 text-[var(--brand-primary)]" />
+          <div className="rounded-2xl bg-[var(--brand-soft)] px-3 py-3">
+            <p className="text-[10px] uppercase tracking-[0.16em] text-[var(--brand-primary)]">To</p>
             <div className="mt-2 flex items-center gap-2">
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/70 text-[var(--accent-amber)] dark:bg-black/20">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--in)] text-[var(--brand-primary)]">
                 <UserRound className="h-4 w-4" />
               </span>
               <span className="min-w-0">
@@ -104,7 +104,7 @@ export function SwitchDialog({
           <Button variant="secondary" onClick={onClose}>
             Stay as Super Admin
           </Button>
-          <Button variant="amber" loading={loading} onClick={onConfirm}>
+          <Button loading={loading} onClick={onConfirm}>
             Switch into client <ArrowRight className="h-4 w-4" />
           </Button>
         </div>

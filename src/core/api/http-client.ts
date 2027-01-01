@@ -35,7 +35,8 @@ httpClient.interceptors.response.use(
       url.includes(API_ENDPOINTS.auth.login) || url.includes(API_ENDPOINTS.auth.refresh);
 
     if (status === 401 && !isAuthRoute && typeof window !== 'undefined') {
-      if (!window.location.pathname.startsWith('/login')) {
+      const path = window.location.pathname;
+      if (!path.startsWith('/login') && !path.startsWith('/pay/') && !path.startsWith('/receipt/')) {
         window.location.replace('/login');
       }
     }

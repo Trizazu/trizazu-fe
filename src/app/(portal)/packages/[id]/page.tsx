@@ -7,7 +7,6 @@ import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { PageHeader } from '@/components/layout/page-header';
 import { PageTransition } from '@/components/motion/primitives';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ApiClientError } from '@/core/api/http-client';
@@ -23,11 +22,12 @@ import {
   todayDateInput,
   validateExpensePayment,
 } from '@/features/packages/package-math';
+import { PaymentPathEditor } from '@/features/packages/payment-path-editor';
 import { ExpenseRecord, packagesService } from '@/features/packages/packages.service';
 import { categoryLabel, trimSupplierIdentity, validateSupplierIdentity } from '@/features/suppliers/supplier-form';
-import type { SupplierCategory } from '@/features/suppliers/supplier-form';
+import { categoryLabelMap, useSupplierCategories } from '@/features/suppliers/use-supplier-categories';
 
-type TabId = 'details' | 'expenses';
+type TabId = 'details' | 'expenses' | 'payment-path';
 
 function emptyExpenseForm(destination: string): ExpenseFormValues {
   return {
@@ -52,7 +52,13 @@ export default function PackageDetailPage() {
   const [expenseErrors, setExpenseErrors] = useState<ExpenseFormErrors>({});
   const [expenseError, setExpenseError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<ExpenseRecord | null>(null);
+  const [pendingPackageDelete, setPendingPackageDelete] = useState(false);
+  const [packageDeleteError, setPackageDeleteError] = useState<string | null>(null);
   const [billInputKey, setBillInputKey] = useState(0);
+  const [pendingComplete, setPendingComplete] = useState(false);
+  const [completeError, setCompleteError] = useState<string | null>(null);
+  const categoriesQuery = useSupplierCategories();
+  const labels = categoryLabelMap(categoriesQuery.data);
 
   useEffect(() => {
     if (isSuperAdmin) router.replace('/dashboard');
@@ -70,6 +76,12 @@ export default function PackageDetailPage() {
     enabled: Boolean(id) && !isSuperAdmin && can('manage_packages', 'read') && Boolean(packageQuery.data),
   });
 
+  const profitabilityQuery = useQuery({
+    queryKey: ['package-profitability', id],
+    queryFn: () => packagesService.profitability(id),
+    enabled: Boolean(id) && !isSuperAdmin && can('manage_packages', 'read') && Boolean(packageQuery.data),
+  });
+
   const trip = packageQuery.data;
 
   useEffect(() => {
@@ -81,7 +93,7 @@ export default function PackageDetailPage() {
     mutationFn: () =>
       packagesService.addExpense(id, {
         supplierName: form.name.trim(),
-        category: form.category as SupplierCategory,
+        category: form.category,
         destination: form.destination.trim(),
         mobile: form.mobile.trim(),
         amount: Number(form.amount),
@@ -100,6 +112,7 @@ export default function PackageDetailPage() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['suppliers'] }),
         queryClient.invalidateQueries({ queryKey: ['supplier'] }),
+        queryClient.invalidateQueries({ queryKey: ['package-profitability', id] }),
       ]);
     },
     onError: (err) => {
@@ -118,7 +131,39 @@ export default function PackageDetailPage() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['suppliers'] }),
         queryClient.invalidateQueries({ queryKey: ['supplier'] }),
+        queryClient.invalidateQueries({ queryKey: ['package-profitability', id] }),
       ]);
+    },
+  });
+
+  const completeMutation = useMutation({
+    mutationFn: () => packagesService.markComplete(id),
+    onSuccess: async () => {
+      setPendingComplete(false);
+      setCompleteError(null);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['package', id] }),
+        queryClient.invalidateQueries({ queryKey: ['packages'] }),
+        queryClient.invalidateQueries({ queryKey: ['finance-trips'] }),
+      ]);
+    },
+    onError: (err) => {
+      setCompleteError(err instanceof ApiClientError ? err.message : 'Could not move this trip to Finance.');
+    },
+  });
+
+  const deletePackageMutation = useMutation({
+    mutationFn: () => packagesService.remove(id),
+    onSuccess: async () => {
+      setPendingPackageDelete(false);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['packages'] }),
+        queryClient.invalidateQueries({ queryKey: ['bookings-overview'] }),
+      ]);
+      router.push('/packages');
+    },
+    onError: (err) => {
+      setPackageDeleteError(err instanceof ApiClientError ? err.message : 'Could not delete the package.');
     },
   });
 
@@ -128,6 +173,19 @@ export default function PackageDetailPage() {
     () => (trip && expensesQuery.isSuccess ? packageFigures(trip, expenses) : null),
     [trip, expenses, expensesQuery.isSuccess],
   );
+  const confirmedRevenue = profitabilityQuery.data?.confirmedRevenue;
+  const expectedRevenue =
+    profitabilityQuery.data?.maximumPotentialRevenue ??
+    (trip ? trip.sellingPricePerSeat * trip.totalSeats : 0);
+  const currentProfit =
+    confirmedRevenue == null || !expenseFigures
+      ? null
+      : confirmedRevenue - expenseFigures.totalActualExpenses;
+  const currentMargin =
+    confirmedRevenue && confirmedRevenue > 0 && currentProfit != null
+      ? Math.round((currentProfit / confirmedRevenue) * 10000) / 100
+      : null;
+  const locked = trip?.financeStatus === 'IN_FINANCE' || trip?.financeStatus === 'SETTLED';
 
   if (isSuperAdmin) return null;
 
@@ -175,13 +233,94 @@ export default function PackageDetailPage() {
               eyebrow={trip.destination}
               title={trip.name}
               description={`${durationLabel(trip.days, trip.nights)} · ${formatDateOnly(trip.departureDate)} – ${formatDateOnly(trip.returnDate)}`}
+              actions={
+                <>
+                  {!locked && (
+                    <Can module="manage_packages" action="edit">
+                      <Button
+                        type="button"
+                        onClick={() => {
+                          setCompleteError(null);
+                          setPendingComplete(true);
+                        }}
+                      >
+                        Mark trip complete
+                      </Button>
+                    </Can>
+                  )}
+                  {locked && can('manage_finance', 'read') && (
+                    <Link href={`/finance/${id}`}>
+                      <Button type="button" variant="secondary">Open in Finance</Button>
+                    </Link>
+                  )}
+                  {trip.financeStatus === 'SETTLED' && can('manage_analytics', 'read') && (
+                    <Link href="/analytics">
+                      <Button type="button" variant="secondary">Open analytics</Button>
+                    </Link>
+                  )}
+                  {!locked && (
+                    <Can module="manage_packages" action="delete">
+                      <Button
+                        type="button"
+                        variant="danger"
+                        onClick={() => {
+                          setPackageDeleteError(null);
+                          setPendingPackageDelete(true);
+                        }}
+                      >
+                        Delete package
+                      </Button>
+                    </Can>
+                  )}
+                </>
+              }
             />
+            {packageDeleteError && (
+              <p className="text-sm text-[var(--danger)]">{packageDeleteError}</p>
+            )}
+            {completeError && <p className="text-sm text-[var(--danger)]">{completeError}</p>}
+            {locked && (
+              <div className="rounded-2xl bg-[var(--accent-amber-soft)] px-4 py-3 text-sm text-[var(--accent-amber)]">
+                {trip.financeStatus === 'SETTLED'
+                  ? 'This trip is complete. Package expenses, bookings and payments stay locked until Finance reopens the books.'
+                  : 'This trip is in Finance. Package expenses, bookings and payments are locked. Reopen it from Finance if you need to change them.'}
+              </div>
+            )}
+
+            <section className="grid gap-3 sm:grid-cols-3">
+              <Figure
+                label="Confirmed revenue"
+                value={
+                  profitabilityQuery.data
+                    ? formatInr(profitabilityQuery.data.confirmedRevenue ?? 0)
+                    : '—'
+                }
+                hint="Total amount of confirmed bookings"
+              />
+              <Figure
+                label="Collected revenue"
+                value={
+                  profitabilityQuery.data
+                    ? formatInr(profitabilityQuery.data.actualCollectedRevenue)
+                    : '—'
+                }
+                hint="Payments received so far"
+              />
+              <Figure
+                label="Actual profit"
+                value={
+                  profitabilityQuery.data ? formatInr(profitabilityQuery.data.actualProfit) : '—'
+                }
+                hint="Collected revenue − actual expenses"
+              />
+            </section>
 
             <div className="flex gap-6 border-b border-[var(--border-subtle)]">
               {(
                 [
                   ['details', 'Basic Details'],
                   ['expenses', 'Expenses'],
+                  ['payment-path', 'Payment Path'],
                 ] as const
               ).map(([key, label]) => (
                 <button
@@ -200,7 +339,9 @@ export default function PackageDetailPage() {
               ))}
             </div>
 
-            {tab === 'details' ? (
+            {tab === 'payment-path' ? (
+              <PaymentPathEditor packageId={id} packageName={trip.name} locked={Boolean(locked)} />
+            ) : tab === 'details' ? (
               <div className="space-y-5">
                 <section className="grid gap-4 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-soft)] sm:grid-cols-2 sm:p-6">
                   <Detail label="Package name" value={trip.name} />
@@ -212,6 +353,10 @@ export default function PackageDetailPage() {
                   <Detail label="Total number of seats" value={String(trip.totalSeats)} />
                   <Detail label="Expected total trip cost" value={formatInr(trip.expectedTotalCost)} />
                   <Detail label="Selling price per seat" value={formatInr(trip.sellingPricePerSeat)} />
+                  <Detail
+                    label="Minimum selling price per seat"
+                    value={formatInr(trip.minimumSellingPricePerSeat || trip.sellingPricePerSeat)}
+                  />
                 </section>
 
                 <section className="grid gap-3 sm:grid-cols-3">
@@ -221,16 +366,56 @@ export default function PackageDetailPage() {
                     hint="Expected total trip cost ÷ total seats"
                   />
                   <Figure
-                    label="Potential total revenue"
-                    value={formatInr(detailFigures.potentialTotalRevenue)}
-                    hint="Selling price per seat × total seats"
+                    label="Maximum potential revenue"
+                    value={formatInr(profitabilityQuery.data?.maximumPotentialRevenue ?? detailFigures.potentialTotalRevenue)}
+                    hint="Best booking combination at the configured prices"
                   />
                   <Figure
                     label="Expected profit"
-                    value={formatInr(detailFigures.expectedProfit)}
-                    hint="Potential total revenue − expected total trip cost"
+                    value={formatInr(profitabilityQuery.data?.expectedProfit ?? detailFigures.expectedProfit)}
+                    hint="Maximum potential revenue − expected total trip cost"
+                  />
+                  <Figure
+                    label="Expected profit margin"
+                    value={
+                      profitabilityQuery.data
+                        ? `${profitabilityQuery.data.expectedProfitMargin}%`
+                        : '—'
+                    }
+                    hint="Expected profit ÷ maximum potential revenue"
+                  />
+                  <Figure
+                    label="Break-even seats"
+                    value={profitabilityQuery.data ? String(profitabilityQuery.data.breakEvenSeats) : '—'}
+                    hint="Seats needed to recover expected expenses at the base price"
+                  />
+                  <Figure
+                    label="Best revenue scenario"
+                    value={profitabilityQuery.data?.bestRevenueScenario.label ?? '—'}
+                    hint={
+                      profitabilityQuery.data
+                        ? formatInr(profitabilityQuery.data.bestRevenueScenario.revenue)
+                        : 'Waiting for profitability figures'
+                    }
                   />
                 </section>
+                {profitabilityQuery.data && (
+                  <section className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-soft)] sm:p-6">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)]">
+                      Revenue scenarios
+                    </p>
+                    <ul className="mt-3 space-y-2 text-sm">
+                      {profitabilityQuery.data.scenarios.map((scenario) => (
+                        <li key={scenario.label} className="flex justify-between gap-3">
+                          <span>{scenario.label}</span>
+                          <span className="font-medium">
+                            {scenario.seats} seats · {formatInr(scenario.revenue)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
               </div>
             ) : !expenseFigures ? (
               <p className={cn('text-sm', expensesQuery.isError ? 'text-[var(--danger)]' : 'text-[var(--text-secondary)]')}>
@@ -242,38 +427,39 @@ export default function PackageDetailPage() {
                   <div className="grid gap-3 sm:grid-cols-2">
                     <Figure label="Expected total trip cost" value={formatInr(trip.expectedTotalCost)} hint="Budget entered when this package was created" />
                     <Figure label="Total actual expenses" value={formatInr(expenseFigures.totalActualExpenses)} hint="Sum of every expense below" />
-                    <div className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-soft)]">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)]">
-                          Remaining budget
-                        </p>
-                        {expenseFigures.remainingBudget < 0 && <Badge tone="danger">Over budget</Badge>}
-                      </div>
-                      <p className={cn('font-display mt-3 text-2xl', expenseFigures.remainingBudget < 0 && 'text-[var(--danger)]')}>
-                        {formatInr(expenseFigures.remainingBudget)}
-                      </p>
-                      <p className="mt-2 text-xs text-[var(--text-muted)]">Expected total trip cost − total actual expenses</p>
-                    </div>
-                    <Figure label="Potential total revenue" value={formatInr(expenseFigures.potentialTotalRevenue)} hint="Selling price per seat × total seats" />
+                    <Figure
+                      label="Revenue collected"
+                      value={confirmedRevenue == null ? '—' : formatInr(confirmedRevenue)}
+                      hint={`Expected total revenue ${formatInr(expectedRevenue)}`}
+                    />
+                    <Figure
+                      label="Profit margin"
+                      value={currentMargin == null ? '—' : `${currentMargin}%`}
+                      hint="Current profit ÷ revenue collected"
+                      danger={currentMargin != null && currentMargin < 0}
+                    />
                   </div>
                   <div className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-soft)] sm:p-6">
                     <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-amber-strong)]">
-                      Revenue after expenses
+                      Current profit
                     </p>
                     <p
                       className={cn(
                         'font-display mt-3 text-4xl tracking-tight',
-                        expenseFigures.revenueAfterExpenses < 0 ? 'text-[var(--danger)]' : 'text-[var(--brand-primary)]',
+                        currentProfit != null && currentProfit < 0
+                          ? 'text-[var(--danger)]'
+                          : 'text-[var(--brand-primary)]',
                       )}
                     >
-                      {formatInr(expenseFigures.revenueAfterExpenses)}
+                      {currentProfit == null ? '—' : formatInr(currentProfit)}
                     </p>
-                    <p className="mt-3 text-sm text-[var(--text-secondary)]">
-                      Potential total revenue minus the expenses recorded so far.
+                    <p className="mt-2 text-[11px] text-[var(--text-muted)]">
+                      Revenue collected − total actual expenses
                     </p>
                   </div>
                 </section>
 
+                {!locked && (
                 <Can module="manage_packages" action="add">
                   <ExpenseForm
                     key={billInputKey}
@@ -289,6 +475,7 @@ export default function PackageDetailPage() {
                     onSubmit={submitExpense}
                   />
                 </Can>
+                )}
 
                 {expenses.length === 0 ? (
                   <p className="rounded-3xl border border-dashed border-[var(--border-subtle)] px-5 py-8 text-center text-sm text-[var(--text-muted)]">
@@ -312,7 +499,7 @@ export default function PackageDetailPage() {
                             {expenses.map((expense) => (
                               <tr key={expense._id}>
                                 <td className="px-4 py-3.5 font-medium">{expense.supplierName || expense.description}</td>
-                                <td className="whitespace-nowrap px-4 py-3.5">{categoryLabel(expense.category)}</td>
+                                <td className="whitespace-nowrap px-4 py-3.5">{categoryLabel(expense.category, labels)}</td>
                                 <td className="whitespace-nowrap px-4 py-3.5">{expense.destination || '—'}</td>
                                 <td className="whitespace-nowrap px-4 py-3.5">{expense.mobile || '—'}</td>
                                 <td className="whitespace-nowrap px-4 py-3.5">{formatInr(expense.amount)}</td>
@@ -332,6 +519,7 @@ export default function PackageDetailPage() {
                                   )}
                                 </td>
                                 <td className="px-4 py-3.5 text-right">
+                                  {!locked && (
                                   <Can module="manage_packages" action="delete">
                                     <Button
                                       type="button"
@@ -344,6 +532,7 @@ export default function PackageDetailPage() {
                                       <span className="hidden sm:inline">Delete</span>
                                     </Button>
                                   </Can>
+                                  )}
                                 </td>
                               </tr>
                             ))}
@@ -362,7 +551,7 @@ export default function PackageDetailPage() {
                             <div>
                               <p className="font-medium">{expense.supplierName || expense.description}</p>
                               <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                                {categoryLabel(expense.category)} · {expense.destination || 'No destination'}
+                                {categoryLabel(expense.category, labels)} · {expense.destination || 'No destination'}
                               </p>
                             </div>
                             <p className="text-sm font-medium">{formatInr(expense.amount)}</p>
@@ -382,11 +571,13 @@ export default function PackageDetailPage() {
                             ) : (
                               <span className="text-xs text-[var(--text-muted)]">No bill</span>
                             )}
+                            {!locked && (
                             <Can module="manage_packages" action="delete">
                               <Button type="button" variant="danger" size="sm" onClick={() => setPendingDelete(expense)}>
                                 Delete
                               </Button>
                             </Can>
+                            )}
                           </div>
                         </div>
                       ))}
@@ -399,6 +590,16 @@ export default function PackageDetailPage() {
         )}
 
         <ConfirmDialog
+          open={pendingComplete}
+          title="Mark trip complete"
+          description="This moves the trip to Finance. Bookings, payments and package expenses will lock until Finance reopens the trip."
+          confirmLabel="Move to Finance"
+          tone="amber"
+          loading={completeMutation.isPending}
+          onClose={() => setPendingComplete(false)}
+          onConfirm={() => completeMutation.mutate()}
+        />
+        <ConfirmDialog
           open={Boolean(pendingDelete)}
           title="Delete expense"
           description={`${pendingDelete?.supplierName || pendingDelete?.description || 'This expense'} will be removed and the totals will update.`}
@@ -406,6 +607,22 @@ export default function PackageDetailPage() {
           loading={deleteMutation.isPending}
           onClose={() => setPendingDelete(null)}
           onConfirm={() => deleteMutation.mutate()}
+        />
+        <ConfirmDialog
+          open={pendingPackageDelete}
+          title="Delete package"
+          description={
+            packageDeleteError
+              ? packageDeleteError
+              : `${trip?.name ?? 'This package'} and any bookings on it will be removed.`
+          }
+          confirmLabel="Delete package"
+          loading={deletePackageMutation.isPending}
+          onClose={() => {
+            setPendingPackageDelete(false);
+            setPackageDeleteError(null);
+          }}
+          onConfirm={() => deletePackageMutation.mutate()}
         />
       </div>
     </PageTransition>
@@ -421,11 +638,21 @@ function Detail({ label, value }: { label: string; value: string }) {
   );
 }
 
-function Figure({ label, value, hint }: { label: string; value: string; hint: string }) {
+function Figure({
+  label,
+  value,
+  hint,
+  danger,
+}: {
+  label: string;
+  value: string;
+  hint: string;
+  danger?: boolean;
+}) {
   return (
     <div className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-soft)]">
       <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)]">{label}</p>
-      <p className="font-display mt-3 text-2xl">{value}</p>
+      <p className={cn('font-display mt-3 text-2xl', danger && 'text-[var(--danger)]')}>{value}</p>
       <p className="mt-2 text-xs text-[var(--text-muted)]">{hint}</p>
     </div>
   );

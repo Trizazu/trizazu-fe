@@ -41,7 +41,7 @@ export function DataTable<T>({
   onRowClick,
 }: DataTableProps<T>) {
   return (
-    <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-xs overflow-hidden">
+    <div className="glass overflow-hidden rounded-[20px]">
       {onSearchChange && (
         <div className="border-b border-[var(--border-subtle)] px-4 py-3">
           <div className="relative max-w-xs">
@@ -50,7 +50,7 @@ export function DataTable<T>({
               value={search ?? ''}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder={searchPlaceholder}
-              className="h-9 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] pl-9 pr-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--brand-primary)]"
+              className="h-9 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--in)] pl-9 pr-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[#A9A7B6]"
             />
           </div>
         </div>
@@ -59,7 +59,7 @@ export function DataTable<T>({
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead>
-            <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 text-xs font-medium uppercase tracking-wider text-[var(--text-secondary)]">
+            <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-xs font-medium uppercase tracking-[0.06em] text-[var(--text-secondary)]">
               {columns.map((col) => (
                 <th key={col.key} className={`px-4 py-3 ${col.className ?? ''}`}>
                   {col.header}

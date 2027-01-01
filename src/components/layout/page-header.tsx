@@ -14,11 +14,7 @@ export function PageHeader({
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div className="max-w-2xl">
-        {eyebrow && (
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--accent-amber-strong)]">
-            {eyebrow}
-          </p>
-        )}
+        {eyebrow && <p className="tz-eyebrow">{eyebrow}</p>}
         <h1 className="font-display mt-1.5 text-3xl tracking-tight text-[var(--text-primary)]">
           {title}
         </h1>

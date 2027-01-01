@@ -37,7 +37,7 @@ export function Drawer({
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
             transition={{ type: 'spring', stiffness: 320, damping: 32 }}
-            className={`relative z-10 flex h-full w-full ${widthClass} flex-col border-l border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xl`}
+            className={`relative z-10 flex h-full w-full ${widthClass} flex-col border-l border-[var(--border-subtle)] bg-[var(--solid)] shadow-2xl`}
           >
             <div className="flex items-start justify-between border-b border-[var(--border-subtle)] px-6 py-4">
               <div>
@@ -52,7 +52,7 @@ export function Drawer({
               </div>
               <button
                 onClick={onClose}
-                className="rounded-lg p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                className="rounded-full p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>

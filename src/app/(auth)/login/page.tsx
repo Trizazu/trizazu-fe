@@ -2,11 +2,12 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { motion } from 'framer-motion';
-import { Compass, Lock, Mail, Moon, ShieldCheck, Sun } from 'lucide-react';
+import { Lock, Mail, Moon, ShieldCheck, Sun } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import React, { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
+import { Logo } from '@/components/brand/logo';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ApiClientError } from '@/core/api/http-client';
@@ -52,28 +53,16 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="grid min-h-screen lg:grid-cols-12 bg-[var(--bg-canvas)]">
-      {/* Left Editorial Luxury Travel Hero */}
-      <div className="relative hidden lg:col-span-7 lg:flex flex-col justify-between overflow-hidden bg-[#10241c] p-12 text-stone-100">
-        {/* Warm organic radial glow (zero blue) */}
-        <motion.div
-          animate={{ scale: [1, 1.08, 1], opacity: [0.35, 0.5, 0.35] }}
-          transition={{ duration: 10, repeat: Infinity, ease: 'easeInOut' }}
-          className="pointer-events-none absolute -top-24 -left-24 h-96 w-96 rounded-full bg-emerald-600/30 blur-3xl"
-        />
-        <motion.div
-          animate={{ scale: [1, 1.12, 1], opacity: [0.25, 0.4, 0.25] }}
-          transition={{ duration: 12, repeat: Infinity, ease: 'easeInOut' }}
-          className="pointer-events-none absolute -bottom-24 right-0 h-[28rem] w-[28rem] rounded-full bg-amber-500/20 blur-3xl"
-        />
+    <div className="grid min-h-screen lg:grid-cols-12">
+      <div className="relative hidden overflow-hidden bg-[#101011] p-12 text-[#F2F2F2] lg:col-span-7 lg:flex lg:flex-col lg:justify-between">
+        <div className="pointer-events-none absolute -right-16 -top-16 h-72 w-72 rounded-full bg-[#373451]/70 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-20 left-10 h-64 w-64 rounded-full bg-white/5 blur-3xl" />
 
         <div className="relative z-10 flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-500/20 text-amber-400 border border-amber-400/20">
-            <Compass className="h-6 w-6" />
-          </div>
+          <Logo height={28} />
           <div>
-            <p className="text-lg font-semibold tracking-wider text-white">TRIZAZU</p>
-            <p className="text-xs text-emerald-200/70">Travel Operations Suite</p>
+            <p className="text-[19px] font-semibold tracking-[-0.025em]">Trizazu</p>
+            <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-[#92929A]">Operator</p>
           </div>
         </div>
 
@@ -83,31 +72,30 @@ export default function LoginPage() {
           transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
           className="relative z-10 max-w-lg space-y-5"
         >
-          <span className="inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-500/10 px-3.5 py-1 text-xs font-medium text-amber-300">
+          <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3.5 py-1 text-xs font-medium text-[#A9A7B6]">
             <ShieldCheck className="h-3.5 w-3.5" /> Enterprise Multi-Tenant Security
           </span>
           <h1 className="font-display text-5xl leading-tight tracking-tight text-white">
             One platform for Super Admin and every travel agency.
           </h1>
-          <p className="text-sm leading-relaxed text-emerald-100/75">
+          <p className="text-sm leading-relaxed text-[#92929A]">
             Sign in with email. Super Admin onboards agencies. Agencies add their own staff.
           </p>
         </motion.div>
 
-        <div className="relative z-10 flex items-center justify-between text-xs text-emerald-200/60">
-          <span>Trizazu Platform</span>
+        <div className="relative z-10 flex items-center justify-between text-xs text-[#92929A]">
+          <span>Trizazu Operator</span>
           <span>Encrypted Session · HttpOnly Token Protection</span>
         </div>
       </div>
 
-      {/* Right Sign-In Panel */}
       <div className="relative flex flex-col justify-center px-6 py-12 lg:col-span-5 lg:px-14">
         <button
           onClick={toggleTheme}
           aria-label="Toggle theme"
-          className="absolute right-6 top-6 flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+          className="absolute right-6 top-6 flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--in)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
         >
-          {theme === 'dark' ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
+          {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
         </button>
 
         <motion.div
@@ -116,6 +104,13 @@ export default function LoginPage() {
           transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
           className="mx-auto w-full max-w-md"
         >
+          <div className="mb-8 flex items-center gap-3 lg:hidden">
+            <Logo height={22} />
+            <div>
+              <p className="font-semibold tracking-[-0.025em]">Trizazu</p>
+              <p className="text-[10px] uppercase tracking-[0.14em] text-[var(--text-muted)]">Operator</p>
+            </div>
+          </div>
           <div className="mb-8">
             <h2 className="font-display text-3xl tracking-tight text-[var(--text-primary)]">
               Sign in
@@ -127,7 +122,7 @@ export default function LoginPage() {
 
           <form
             onSubmit={handleSubmit(onSubmit)}
-            className="space-y-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-7 shadow-sm"
+            className="glass space-y-5 rounded-[20px] p-7"
           >
             {serverError && (
               <motion.div

@@ -11,26 +11,35 @@ interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
+function readStoredTheme(): Theme | null {
+  const saved =
+    window.localStorage.getItem('trizazu_theme') ??
+    window.localStorage.getItem('trizazu-theme');
+  return saved === 'dark' || saved === 'light' ? saved : null;
+}
+
+function applyTheme(theme: Theme) {
+  document.documentElement.dataset.theme = theme;
+  document.documentElement.classList.toggle('dark', theme === 'dark');
+}
+
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState<Theme>('light');
 
   useEffect(() => {
-    const saved = window.localStorage.getItem('trizazu-theme') as Theme | null;
     const initial: Theme =
-      saved === 'dark' || saved === 'light'
-        ? saved
-        : window.matchMedia('(prefers-color-scheme: dark)').matches
-          ? 'dark'
-          : 'light';
+      readStoredTheme() ??
+      (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
     setTheme(initial);
-    document.documentElement.classList.toggle('dark', initial === 'dark');
+    applyTheme(initial);
+    window.localStorage.setItem('trizazu_theme', initial);
   }, []);
 
   const toggleTheme = () => {
     setTheme((prev) => {
       const next: Theme = prev === 'light' ? 'dark' : 'light';
-      document.documentElement.classList.toggle('dark', next === 'dark');
-      window.localStorage.setItem('trizazu-theme', next);
+      applyTheme(next);
+      window.localStorage.setItem('trizazu_theme', next);
       return next;
     });
   };

@@ -64,6 +64,81 @@ export function durationLabel(days: number, nights: number): string {
   return `${days}D/${nights}N`;
 }
 
+export function nightsFromDays(days: string): string {
+  if (!/^\d+$/.test(days.trim())) return '';
+  const value = Number(days);
+  if (value < 1) return '';
+  return String(value - 1);
+}
+
+export function daysFromNights(nights: string): string {
+  if (!/^\d+$/.test(nights.trim())) return '';
+  return String(Number(nights) + 1);
+}
+
+export function addDaysToDateOnly(value: string, days: number): string {
+  if (!isRealDate(value) || !Number.isInteger(days)) return '';
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return '';
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+export function nightsBetweenDates(departureDate: string, returnDate: string): string {
+  if (!isRealDate(departureDate) || !isRealDate(returnDate) || returnDate < departureDate) return '';
+  const start = Date.UTC(
+    Number(departureDate.slice(0, 4)),
+    Number(departureDate.slice(5, 7)) - 1,
+    Number(departureDate.slice(8, 10)),
+  );
+  const end = Date.UTC(
+    Number(returnDate.slice(0, 4)),
+    Number(returnDate.slice(5, 7)) - 1,
+    Number(returnDate.slice(8, 10)),
+  );
+  return String(Math.round((end - start) / 86_400_000));
+}
+
+export function applyPackageField(
+  current: PackageFormValues,
+  key: keyof PackageFormValues,
+  value: string,
+): PackageFormValues {
+  const next = { ...current, [key]: value };
+
+  if (key === 'days') {
+    next.nights = nightsFromDays(value);
+  } else if (key === 'nights' && !current.days.trim()) {
+    next.days = daysFromNights(value);
+  }
+
+  if (key === 'returnDate') {
+    if (next.departureDate && next.returnDate) {
+      const nights = nightsBetweenDates(next.departureDate, next.returnDate);
+      if (nights !== '') {
+        next.nights = nights;
+        next.days = daysFromNights(nights);
+      }
+    } else if (!next.departureDate && next.returnDate && /^\d+$/.test(next.nights.trim())) {
+      next.departureDate = addDaysToDateOnly(next.returnDate, -Number(next.nights));
+    }
+    return next;
+  }
+
+  if (
+    (key === 'days' || key === 'nights' || key === 'departureDate') &&
+    next.departureDate &&
+    /^\d+$/.test(next.nights.trim())
+  ) {
+    next.returnDate = addDaysToDateOnly(next.departureDate, Number(next.nights));
+  } else if (key === 'nights' && !next.departureDate && next.returnDate && /^\d+$/.test(value.trim())) {
+    next.departureDate = addDaysToDateOnly(next.returnDate, -Number(value));
+  }
+
+  return next;
+}
+
 export interface PackageFormValues {
   name: string;
   destination: string;
@@ -74,6 +149,7 @@ export interface PackageFormValues {
   totalSeats: string;
   expectedTotalCost: string;
   sellingPricePerSeat: string;
+  minimumSellingPricePerSeat: string;
 }
 
 export type PackageFormErrors = Partial<Record<keyof PackageFormValues, string>>;
@@ -130,6 +206,14 @@ export function validatePackageForm(values: PackageFormValues): PackageFormError
   }
   if (!isPositiveMoney(values.sellingPricePerSeat)) {
     errors.sellingPricePerSeat = 'Enter a selling price per seat greater than 0';
+  }
+  if (!isPositiveMoney(values.minimumSellingPricePerSeat)) {
+    errors.minimumSellingPricePerSeat = 'Enter a minimum price per seat greater than 0';
+  } else if (
+    isPositiveMoney(values.sellingPricePerSeat) &&
+    Number(values.minimumSellingPricePerSeat) > Number(values.sellingPricePerSeat)
+  ) {
+    errors.minimumSellingPricePerSeat = 'Minimum price cannot be higher than the selling price';
   }
 
   return errors;

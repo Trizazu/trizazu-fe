@@ -270,7 +270,7 @@ export default function RolesPage() {
                             onClick={() => toggleAction(mod.key, action)}
                             className={`rounded-lg px-2.5 py-1 text-xs font-medium capitalize transition cursor-pointer ${
                               active
-                                ? 'bg-[var(--brand-primary)] text-white dark:text-stone-950'
+                                ? 'bg-[var(--btn)] text-[var(--bt)]'
                                 : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                             }`}
                           >

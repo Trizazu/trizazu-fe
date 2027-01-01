@@ -12,11 +12,13 @@ import { Input } from '@/components/ui/input';
 import { ApiClientError } from '@/core/api/http-client';
 import { useAuth } from '@/core/auth/auth.provider';
 import {
+  applyPackageField,
+  formatInr,
   PackageFormErrors,
   PackageFormValues,
   validatePackageForm,
 } from '@/features/packages/package-math';
-import { packagesService } from '@/features/packages/packages.service';
+import { packagesService, type ProfitabilityRecord } from '@/features/packages/packages.service';
 
 const emptyForm: PackageFormValues = {
   name: '',
@@ -28,6 +30,7 @@ const emptyForm: PackageFormValues = {
   totalSeats: '',
   expectedTotalCost: '',
   sellingPricePerSeat: '',
+  minimumSellingPricePerSeat: '',
 };
 
 export default function CreatePackagePage() {
@@ -36,6 +39,8 @@ export default function CreatePackagePage() {
   const [form, setForm] = useState<PackageFormValues>(emptyForm);
   const [errors, setErrors] = useState<PackageFormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
+  const [preview, setPreview] = useState<ProfitabilityRecord | null>(null);
+  const [previewError, setPreviewError] = useState<string | null>(null);
 
   useEffect(() => {
     if (isSuperAdmin) router.replace('/dashboard');
@@ -53,6 +58,7 @@ export default function CreatePackagePage() {
         totalSeats: Number(form.totalSeats),
         expectedTotalCost: Number(form.expectedTotalCost),
         sellingPricePerSeat: Number(form.sellingPricePerSeat),
+        minimumSellingPricePerSeat: Number(form.minimumSellingPricePerSeat),
       }),
     onSuccess: (created) => {
       router.push(`/packages/${created._id}`);
@@ -62,11 +68,57 @@ export default function CreatePackagePage() {
     },
   });
 
+  useEffect(() => {
+    const seats = Number(form.totalSeats);
+    const base = Number(form.sellingPricePerSeat);
+    const minimum = Number(form.minimumSellingPricePerSeat);
+    const expenses = Number(form.expectedTotalCost);
+    const ready =
+      Number.isInteger(seats) &&
+      seats > 0 &&
+      base > 0 &&
+      minimum > 0 &&
+      minimum <= base &&
+      expenses > 0;
+    if (!ready) {
+      setPreview(null);
+      setPreviewError(null);
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      packagesService
+        .previewProfitability({
+          totalSeats: seats,
+          sellingPricePerSeat: base,
+          minimumSellingPricePerSeat: minimum,
+          expectedTotalCost: expenses,
+        })
+        .then((result) => {
+          setPreview(result);
+          setPreviewError(null);
+        })
+        .catch((err) => {
+          setPreview(null);
+          setPreviewError(err instanceof ApiClientError ? err.message : 'Could not calculate profitability.');
+        });
+    }, 350);
+
+    return () => window.clearTimeout(timer);
+  }, [form.totalSeats, form.sellingPricePerSeat, form.minimumSellingPricePerSeat, form.expectedTotalCost]);
+
   if (isSuperAdmin) return null;
 
   const update = (key: keyof PackageFormValues, value: string) => {
-    setForm((current) => ({ ...current, [key]: value }));
-    setErrors((current) => ({ ...current, [key]: undefined }));
+    setForm((current) => applyPackageField(current, key, value));
+    setErrors((current) => ({
+      ...current,
+      [key]: undefined,
+      ...(key === 'days' || key === 'nights' || key === 'returnDate'
+        ? { days: undefined, nights: undefined, departureDate: undefined, returnDate: undefined }
+        : {}),
+      ...(key === 'departureDate' ? { returnDate: undefined } : {}),
+    }));
   };
 
   const submit = (event: React.FormEvent) => {
@@ -190,7 +242,43 @@ export default function CreatePackagePage() {
                 error={errors.sellingPricePerSeat}
                 onChange={(event) => update('sellingPricePerSeat', event.target.value)}
               />
+              <Input
+                label="Minimum selling price per seat (₹)"
+                type="number"
+                inputMode="decimal"
+                min={0.01}
+                step={0.01}
+                value={form.minimumSellingPricePerSeat}
+                error={errors.minimumSellingPricePerSeat}
+                onChange={(event) => update('minimumSellingPricePerSeat', event.target.value)}
+              />
             </div>
+            {previewError && (
+              <p className="text-xs text-[var(--danger)]">{previewError}</p>
+            )}
+            {preview && (
+              <div className="space-y-3 rounded-2xl bg-[var(--bg-subtle)] p-4">
+                <p className="text-xs font-medium text-[var(--text-secondary)]">Profitability preview</p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <PreviewFigure label="Maximum potential revenue" value={formatInr(preview.maximumPotentialRevenue)} />
+                  <PreviewFigure label="Expected expenses" value={formatInr(preview.expectedExpenses)} />
+                  <PreviewFigure label="Expected profit" value={formatInr(preview.expectedProfit)} />
+                  <PreviewFigure label="Expected profit margin" value={`${preview.expectedProfitMargin}%`} />
+                  <PreviewFigure label="Break-even seats" value={String(preview.breakEvenSeats)} />
+                  <PreviewFigure
+                    label="Best revenue scenario"
+                    value={`${preview.bestRevenueScenario.label} · ${formatInr(preview.bestRevenueScenario.revenue)}`}
+                  />
+                </div>
+                <ul className="space-y-1 text-xs text-[var(--text-secondary)]">
+                  {preview.scenarios.map((scenario) => (
+                    <li key={scenario.label}>
+                      {scenario.label}: {scenario.seats} seats · {formatInr(scenario.revenue)}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <div className="flex flex-wrap justify-end gap-2 pt-2">
               <Link href="/packages">
                 <Button type="button" variant="secondary">
@@ -205,5 +293,14 @@ export default function CreatePackagePage() {
         )}
       </div>
     </PageTransition>
+  );
+}
+
+function PreviewFigure({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <p className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">{label}</p>
+      <p className="mt-1 text-sm font-medium">{value}</p>
+    </div>
   );
 }

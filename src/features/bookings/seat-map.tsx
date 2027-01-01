@@ -5,6 +5,7 @@ import type { SeatView } from './bookings.service';
 
 const LEGEND = [
   { key: 'available', label: 'Available', className: 'border border-[var(--border-subtle)] bg-[var(--bg-canvas)]' },
+  { key: 'held', label: 'Held', className: 'border border-dashed border-[var(--accent-amber)] bg-[var(--accent-amber-soft)]' },
   { key: 'pending', label: 'Payment Pending', className: 'bg-[var(--accent-amber-soft)]' },
   { key: 'confirmed', label: 'Confirmed', className: 'bg-[var(--brand-soft)]' },
   { key: 'selected', label: 'Selected', className: 'bg-[var(--text-primary)]' },
@@ -59,6 +60,8 @@ export function SeatMap({
                 'flex h-12 items-center justify-center rounded-xl text-sm font-medium transition',
                 !occupied && !isSelected &&
                   'border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--brand-primary)]',
+                seat.state === 'HELD' &&
+                  'cursor-default border border-dashed border-[var(--accent-amber)] bg-[var(--accent-amber-soft)] text-[var(--accent-amber)]',
                 seat.state === 'PAYMENT_PENDING' &&
                   'cursor-default bg-[var(--accent-amber-soft)] text-[var(--accent-amber)]',
                 seat.state === 'CONFIRMED' &&
